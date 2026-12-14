@@ -1,0 +1,27 @@
+{
+  "name": "historias-clinicas",
+  "productName": "Historias Clínicas",
+  "version": "0.1.0",
+  "description": "Sistema de historias clínicas para consultorios dentales",
+  "main": "main.js",
+  "author": "Diego Hernández Gómez",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder",
+    "reset": "node scripts/reset-data.js"
+  },
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.piguaso.historias-clinicas",
+    "productName": "Historias Clínicas",
+    "files": ["main.js", "preload.js", "src/**/*", "renderer/**/*"],
+    "win": { "target": "nsis" },
+    "mac": { "target": "dmg" },
+    "linux": { "target": "AppImage" }
+  }
+}

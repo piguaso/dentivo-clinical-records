@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Historias Clínicas</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' 'unsafe-inline'; img-src 'self' data:;">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ===================== CARGANDO ===================== -->
+<div id="screen-loading" class="loading-screen">Cargando…</div>
+
+<!-- ===================== LOGIN / CONFIGURACIÓN INICIAL ===================== -->
+<div id="screen-login" class="screen">
+  <div class="login-card">
+    <button class="icon-btn theme-toggle" id="themeToggleLogin" title="Cambiar a modo oscuro" onclick="toggleDarkMode()" style="position:absolute;top:18px;right:18px;"></button>
+    <div class="brand-mark">
+      <svg viewBox="0 0 24 24" fill="none" class="brand-icon" stroke-width="1.6"><path d="M12 3c-2.2 0-3.6 1.3-4.6 1.3C6.2 4.3 5 3.6 4 4.2c-1.4.9-1.7 3.6-1 6.2.8 3 2.4 7.6 3.7 9.2.7.9 1.3 1.4 2 1.4.9 0 1.2-1.6 1.6-3.1.3-1.1.6-1.9 1.7-1.9s1.4.8 1.7 1.9c.4 1.5.7 3.1 1.6 3.1.7 0 1.3-.5 2-1.4 1.3-1.6 2.9-6.2 3.7-9.2.7-2.6.4-5.3-1-6.2-1-.6-2.2.1-3.4 0-1-.5-2.4-1.5-4-1.5Z"/></svg>
+    </div>
+
+    <!-- ---- primer uso: configurar clínica ---- -->
+    <div id="setupForm" class="hidden">
+      <p class="clinic-name">Configura tu clínica</p>
+      <p class="clinic-sub">Solo se pide una vez, al instalar</p>
+      <div id="setupError" class="banner banner-error hidden"></div>
+      <div class="field"><label>Nombre de la clínica / doctor(a)</label><input id="setupClinicName" type="text" placeholder="Ej. Consultorio Dental García"></div>
+      <div class="field"><label>Cédula profesional</label><input id="setupCedula" type="text" placeholder="Ej. 1234567"></div>
+
+      <div class="field">
+        <label>Logotipo (opcional)</label>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div id="setupLogoPreviewWrap" style="width:44px;height:44px;border-radius:8px;border:1.5px dashed var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;">
+            <img id="setupLogoPreview" class="hidden" style="width:100%;height:100%;object-fit:contain;">
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" style="width:100%;justify-content:center;" onclick="uploadLogoSetup()">Subir imagen…</button>
+        </div>
+      </div>
+
+      <div class="field"><label>Tu nombre (como aparecerá en el sistema)</label><input id="setupDisplayName" type="text" placeholder="Ej. Dra. Alejandra Gómez"></div>
+      <div class="field"><label>Usuario</label><input id="setupUsername" type="text" placeholder="usuario"></div>
+      <div class="field"><label>Contraseña</label><input id="setupPassword" type="password" placeholder="mínimo 4 caracteres"></div>
+      <div class="field"><label>Confirmar contraseña</label><input id="setupPassword2" type="password" placeholder="repite la contraseña"></div>
+
+      <div class="field">
+        <label>Pregunta secreta (para recuperar tu contraseña)</label>
+        <select id="setupSecretQuestionSelect" onchange="onSecretQuestionChange('setup')">
+          <option value="¿Cuál es el nombre de tu primera mascota?">¿Cuál es el nombre de tu primera mascota?</option>
+          <option value="¿En qué ciudad naciste?">¿En qué ciudad naciste?</option>
+          <option value="¿Cuál era el apodo de tu infancia?">¿Cuál era el apodo de tu infancia?</option>
+          <option value="__custom__">Escribir mi propia pregunta…</option>
+        </select>
+      </div>
+      <div class="field hidden" id="setupCustomQuestionField"><label>Tu pregunta</label><input id="setupCustomQuestion" type="text" placeholder="Escribe tu pregunta secreta"></div>
+      <div class="field"><label>Respuesta secreta</label><input id="setupSecretAnswer" type="text" placeholder="Tu respuesta (no distingue mayúsculas)"></div>
+
+      <button class="btn btn-primary" onclick="submitSetup()">Crear cuenta y continuar</button>
+    </div>
+
+    <!-- ---- login normal: selector de usuario ---- -->
+    <div id="loginForm" class="hidden">
+      <p class="clinic-name" id="loginClinicName">Clínica</p>
+      <p class="clinic-sub" id="loginStepLabel">Elige tu usuario</p>
+      <div id="loginError" class="banner banner-error hidden"></div>
+
+      <div id="loginUserPickStep">
+        <div class="user-picker" id="userPicker"></div>
+      </div>
+
+      <div id="loginPasswordStep" class="hidden">
+        <button class="step-back" onclick="backToUserPick()">‹ Elegir otro usuario</button>
+        <div class="field"><label>Contraseña</label><input id="loginPassword" type="password" placeholder="••••••••"></div>
+        <button class="btn btn-primary" onclick="submitLogin()">Ingresar</button>
+        <div style="text-align:center;"><button class="forgot-link" style="margin-top:14px;" onclick="startForgotPassword()">¿Olvidaste tu contraseña?</button></div>
+      </div>
+
+      <div id="forgotStep1" class="hidden">
+        <button class="step-back" onclick="backToUserPick()">‹ Cancelar</button>
+        <div class="field"><label id="forgotQuestionLabel">Pregunta secreta</label><input id="forgotAnswer" type="text" placeholder="Tu respuesta"></div>
+        <button class="btn btn-primary" onclick="submitForgotAnswer()">Verificar respuesta</button>
+      </div>
+
+      <div id="forgotStep2" class="hidden">
+        <div class="field"><label>Nueva contraseña</label><input id="forgotNewPassword" type="password" placeholder="mínimo 4 caracteres"></div>
+        <button class="btn btn-primary" onclick="submitNewPassword()">Guardar nueva contraseña</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== APP ===================== -->
+<div id="screen-app" class="screen">
+  <div class="topbar">
+    <div class="brand-mark" id="topbarBrandMark">
+      <svg viewBox="0 0 24 24" fill="none" class="brand-icon" stroke-width="1.6"><path d="M12 3c-2.2 0-3.6 1.3-4.6 1.3C6.2 4.3 5 3.6 4 4.2c-1.4.9-1.7 3.6-1 6.2.8 3 2.4 7.6 3.7 9.2.7.9 1.3 1.4 2 1.4.9 0 1.2-1.6 1.6-3.1.3-1.1.6-1.9 1.7-1.9s1.4.8 1.7 1.9c.4 1.5.7 3.1 1.6 3.1.7 0 1.3-.5 2-1.4 1.3-1.6 2.9-6.2 3.7-9.2.7-2.6.4-5.3-1-6.2-1-.6-2.2.1-3.4 0-1-.5-2.4-1.5-4-1.5Z"/></svg>
+    </div>
+    <div class="topbar-id">
+      <div class="cname" id="appClinicName">Clínica</div>
+      <div class="cdoc" id="appDoctorName">Odontología integral</div>
+    </div>
+    <div class="nav-tabs">
+      <button class="nav-tab active" id="navPatientsBtn" onclick="switchView('patients')">Pacientes</button>
+      <button class="nav-tab" id="navAgendaBtn" onclick="switchView('agenda')">Agenda</button>
+    </div>
+    <div class="topbar-spacer"></div>
+    <div class="topbar-right">
+      <div class="topbar-date">Hoy · <span class="mono" id="todayDate"></span></div>
+      <div class="avatar-chip"><span class="dot" id="userInitial">U</span> <span id="userLabel">usuario</span></div>
+      <button class="icon-btn" title="Agregar usuario del consultorio" onclick="openAddUserModal()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
+      </button>
+      <button class="icon-btn theme-toggle" id="themeToggleApp" title="Cambiar a modo oscuro" onclick="toggleDarkMode()"></button>
+      <button class="icon-btn" title="Cerrar sesión" onclick="logout()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+      </button>
+    </div>
+  </div>
+  <svg class="arc-divider" viewBox="0 0 1000 14" preserveAspectRatio="none"><path d="M0,2 Q500,16 1000,2"/></svg>
+
+  <div class="body-wrap view active" id="view-patients">
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <div class="sidebar-head">
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+          <input type="text" id="searchInput" placeholder="Buscar paciente o folio…" oninput="refreshPatientList(this.value)">
+        </div>
+        <button class="btn-new" onclick="clearForm()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M12 5v14M5 12h14"/></svg>
+          Nuevo paciente
+        </button>
+        <button class="btn btn-ghost btn-sm" style="width:100%;margin-top:8px;justify-content:center;" onclick="exportCSV()">Exportar todos (CSV)</button>
+      </div>
+      <div class="patient-list" id="patientList"></div>
+    </div>
+
+    <!-- MAIN -->
+    <div class="main">
+      <div id="formBanner" class="banner hidden" style="margin:0 0 16px;"></div>
+
+      <div class="record-head">
+        <div class="record-title">
+          <h1 id="rTitleName">Nuevo paciente</h1>
+          <div class="record-sub">
+            <span class="folio-badge mono" id="rFolio">FOLIO —</span>
+            <span class="meta" id="rMeta"></span>
+          </div>
+        </div>
+        <div class="record-actions">
+          <button class="btn btn-ghost" id="lockToggleBtn" onclick="toggleLock()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+            <span id="lockLabel">Editar datos generales</span>
+          </button>
+          <div class="dropdown" id="exportDropdown">
+            <button class="btn btn-ghost" onclick="toggleExportMenu(event)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+              Exportar PDF
+            </button>
+            <div class="dropdown-menu hidden" id="exportMenu">
+              <button onclick="exportInvoicePDF()">
+                <svg class="dd-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14l2 2 4-4"/><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h4"/></svg>
+                <span>Recibo / factura<br><small>Solo el desglose de pagos</small></span>
+              </button>
+              <button onclick="exportRecordPDF()">
+                <svg class="dd-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 15h6M9 11h3"/></svg>
+                <span>Historia clínica completa<br><small>Datos, diagrama dental y sesiones — antecedente físico</small></span>
+              </button>
+            </div>
+          </div>
+          <button class="btn btn-danger" onclick="deletePatientHandler()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+            Eliminar
+          </button>
+        </div>
+      </div>
+
+      <svg class="arc-divider" viewBox="0 0 1000 14" preserveAspectRatio="none"><path d="M0,2 Q500,16 1000,2"/></svg>
+
+      <!-- DATOS PERSONALES -->
+      <div class="section">
+        <div class="section-label">
+          <div class="sl-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></div>
+          <h2>Datos personales</h2>
+        </div>
+        <div class="lock-note" id="lockNote">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          Estos datos quedan fijos al guardar el expediente. Usa "Editar datos generales" arriba para corregirlos.
+        </div>
+        <div class="grid lockable">
+          <div class="field-block field-lg"><label>Nombre completo</label><input id="fNombre" type="text" placeholder="Nombre del paciente"></div>
+          <div class="field-block"><label>Fecha de nacimiento</label><input id="fFechaNacimiento" type="date"></div>
+          <div class="field-block"><label>Teléfono</label><input id="fTelefono" type="text"></div>
+          <div class="field-block"><label>Nacionalidad</label><input id="fNacionalidad" type="text"></div>
+          <div class="field-block field-lg"><label>Domicilio</label><input id="fDomicilio" type="text"></div>
+        </div>
+      </div>
+
+      <!-- HISTORIAL -->
+      <div class="section">
+        <div class="section-label">
+          <div class="sl-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 15h6M9 11h3"/></svg></div>
+          <h2>Historial clínico</h2>
+        </div>
+        <div class="grid lockable">
+          <div class="field-block field-full"><label>Padecimientos / alergias</label><textarea id="fPadecimientos"></textarea></div>
+        </div>
+      </div>
+
+      <!-- TRATAMIENTO -->
+      <div class="section">
+        <div class="section-label">
+          <div class="sl-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3c-2.2 0-3.6 1.3-4.6 1.3C6.2 4.3 5 3.6 4 4.2c-1.4.9-1.7 3.6-1 6.2.8 3 2.4 7.6 3.7 9.2.7.9 1.3 1.4 2 1.4.9 0 1.2-1.6 1.6-3.1.3-1.1.6-1.9 1.7-1.9s1.4.8 1.7 1.9c.4 1.5.7 3.1 1.6 3.1.7 0 1.3-.5 2-1.4 1.3-1.6 2.9-6.2 3.7-9.2.7-2.6.4-5.3-1-6.2-1-.6-2.2.1-3.4 0-1-.5-2.4-1.5-4-1.5Z"/></svg></div>
+          <h2>Tratamiento</h2>
+        </div>
+        <div class="grid lockable">
+          <div class="field-block field-lg"><label>Tratamiento a realizar</label><input id="fTratamiento" type="text"></div>
+          <div class="field-block"><label>Duración estimada</label><input id="fDuracion" type="text"></div>
+        </div>
+        <div style="height:14px"></div>
+        <div class="finance-strip">
+          <div class="finance-cell">
+            <div class="fc-label">Costo total</div>
+            <input class="mono-input" id="fCosto" value="0.00" oninput="recalcFinance()">
+          </div>
+          <div class="finance-cell">
+            <div class="fc-label">Anticipo</div>
+            <input class="mono-input" id="fAnticipo" value="0.00" oninput="recalcFinance()">
+          </div>
+          <div class="finance-cell">
+            <div class="fc-label">Pagado a la fecha</div>
+            <div class="fc-val" id="fPagado">$0.00</div>
+          </div>
+          <div class="finance-cell">
+            <div class="fc-label">Restante</div>
+            <div class="fc-val" id="fRestante">$0.00</div>
+          </div>
+        </div>
+        <p style="font-size:11.5px;color:var(--ink-faint);margin:10px 2px 0;">Costo total y Anticipo son los únicos campos editables aquí, siempre. "Pagado" suma el anticipo más los abonos ya guardados en las sesiones de abajo.</p>
+      </div>
+
+      <!-- ODONTOGRAMA -->
+      <div class="section">
+        <div class="section-label">
+          <div class="sl-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3c-2.2 0-3.6 1.3-4.6 1.3C6.2 4.3 5 3.6 4 4.2c-1.4.9-1.7 3.6-1 6.2.8 3 2.4 7.6 3.7 9.2.7.9 1.3 1.4 2 1.4.9 0 1.2-1.6 1.6-3.1.3-1.1.6-1.9 1.7-1.9s1.4.8 1.7 1.9c.4 1.5.7 3.1 1.6 3.1.7 0 1.3-.5 2-1.4 1.3-1.6 2.9-6.2 3.7-9.2.7-2.6.4-5.3-1-6.2-1-.6-2.2.1-3.4 0-1-.5-2.4-1.5-4-1.5Z"/></svg></div>
+          <h2>Dientes a tratar</h2>
+        </div>
+        <div class="odontogram-card">
+          <p class="odontogram-hint">Haz clic en los dientes del plan de tratamiento (numeración FDI). Quedarán disponibles para marcar en cada sesión.</p>
+          <div class="odontogram-arches">
+            <div class="arch-block" id="archUpper">
+              <span class="side-label" style="left:6px;">Superior derecha</span>
+              <span class="side-label" style="right:6px;">Superior izquierda</span>
+              <span class="arch-label" style="top:108px;">Maxilar superior</span>
+            </div>
+            <div class="arch-block lower" id="archLower">
+              <span class="side-label" style="left:6px;">Inferior derecha</span>
+              <span class="side-label" style="right:6px;">Inferior izquierda</span>
+              <span class="arch-label" style="top:56px;">Maxilar inferior</span>
+            </div>
+          </div>
+          <div class="chip-row" id="teethChips"></div>
+          <div class="odontogram-legend">
+            <button type="button" class="legend-item active" id="legendPlanned" onclick="setPaintMode('plan')">
+              <span class="legend-swatch planned"></span> En plan de tratamiento
+            </button>
+            <button type="button" class="legend-item" id="legendTreated" onclick="setPaintMode('tratado')">
+              <span class="legend-swatch treated"></span> Ya tratado (con sesión guardada)
+            </button>
+          </div>
+          <p class="odontogram-mode-hint" id="paintModeHint">Modo activo: marcar dientes en el plan — haz clic en un diente para agregarlo o quitarlo.</p>
+        </div>
+      </div>
+
+      <!-- MOTIVO -->
+      <div class="section">
+        <div class="section-label">
+          <div class="sl-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+          <h2>Motivo de consulta</h2>
+        </div>
+        <div class="grid lockable">
+          <div class="field-block field-full"><textarea id="fMotivo" style="min-height:90px;"></textarea></div>
+        </div>
+      </div>
+
+      <!-- FOTOS / RADIOGRAFÍAS -->
+      <div class="section">
+        <div class="section-label">
+          <div class="sl-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></div>
+          <h2>Fotos y radiografías</h2>
+        </div>
+        <div class="photo-gallery" id="patientPhotoGallery"></div>
+      </div>
+
+      <!-- SESIONES -->
+      <div class="section">
+        <div class="section-label">
+          <div class="sl-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></div>
+          <h2>Historial de sesiones</h2>
+          <button class="btn btn-ghost btn-sm" style="margin-left:auto;" onclick="addSessionDraft()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" style="width:13px;height:13px;"><path d="M12 5v14M5 12h14"/></svg>
+            Agregar sesión
+          </button>
+        </div>
+        <div class="sessions-list" id="sessionsList"></div>
+      </div>
+
+      <div class="bottom-bar">
+        <span id="saveStatus" style="font-size:12px;color:var(--ink-faint);margin-right:auto;align-self:center;"></span>
+        <button class="btn btn-ghost" onclick="cancelChanges()">Cancelar</button>
+        <button class="btn btn-save" onclick="saveGeneral()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>
+          Guardar cambios
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== VISTA: AGENDA ===================== -->
+  <div class="body-wrap view" id="view-agenda">
+    <div class="sidebar">
+      <div class="sidebar-head">
+        <div class="date-nav">
+          <button onclick="agendaShiftDay(-1)" title="Día anterior">‹</button>
+          <input type="date" id="agendaDate" onchange="agendaDateChanged()">
+          <button onclick="agendaShiftDay(1)" title="Día siguiente">›</button>
+        </div>
+        <button class="btn-new" onclick="clearCitaForm()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M12 5v14M5 12h14"/></svg>
+          Nueva cita
+        </button>
+        <div class="search-box" style="margin-top:8px;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+          <input type="text" id="agendaSearch" placeholder="Buscar paciente o título…" oninput="refreshAgendaList()">
+        </div>
+        <select class="agenda-filter-select" id="agendaEstadoFilter" onchange="refreshAgendaList()">
+          <option value="">Todos los estados</option>
+          <option value="pendiente">Pendiente</option>
+          <option value="confirmada">Confirmada</option>
+          <option value="completada">Completada</option>
+          <option value="cancelada">Cancelada</option>
+        </select>
+      </div>
+      <div class="patient-list" id="citasList"></div>
+    </div>
+
+    <div class="main">
+      <div id="citaBanner" class="banner hidden" style="margin:0 0 16px;"></div>
+      <div class="record-head">
+        <div class="record-title">
+          <h1 id="citaTitleHeader">Nueva cita</h1>
+          <div class="record-sub"><span class="meta" id="citaMeta"></span></div>
+        </div>
+        <div class="record-actions">
+          <button class="btn btn-danger" id="citaDeleteBtn" onclick="deleteCitaHandler()" style="display:none;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+            Eliminar
+          </button>
+        </div>
+      </div>
+      <svg class="arc-divider" viewBox="0 0 1000 14" preserveAspectRatio="none"><path d="M0,2 Q500,16 1000,2"/></svg>
+
+      <div class="section">
+        <div class="grid">
+          <div class="field-block field-lg"><label>Título</label><input id="citaTitulo" type="text" placeholder="Ej. Limpieza dental, Consulta nueva…"></div>
+          <div class="field-block"><label>Estado</label>
+            <select id="citaEstado">
+              <option value="pendiente">Pendiente</option>
+              <option value="confirmada">Confirmada</option>
+              <option value="completada">Completada</option>
+              <option value="cancelada">Cancelada</option>
+            </select>
+          </div>
+          <div class="field-block"><label>Fecha</label><input id="citaFecha" type="date"></div>
+          <div class="field-block"><label>Hora</label><input id="citaHora" type="time"></div>
+          <div class="field-block"><label>Duración (minutos)</label><input id="citaDuracion" type="number" min="5" step="5" value="30"></div>
+          <div class="field-block field-lg">
+            <label>Paciente (elige uno registrado o escribe un nombre para una visita sin registrar)</label>
+            <input id="citaPaciente" type="text" list="patientDatalist" placeholder="Buscar paciente…" oninput="onCitaPatientInput()">
+            <datalist id="patientDatalist"></datalist>
+          </div>
+          <div class="field-block field-full"><label>Notas</label><textarea id="citaNotas" placeholder="Notas de la cita…"></textarea></div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-label"><h2>Fotos</h2></div>
+        <div class="photo-gallery" id="citaPhotoGallery"></div>
+      </div>
+
+      <div class="bottom-bar">
+        <span id="citaSaveStatus" style="font-size:12px;color:var(--ink-faint);margin-right:auto;align-self:center;"></span>
+        <button class="btn btn-save" onclick="saveCita()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>
+          Guardar cita
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== MODAL: AGREGAR USUARIO ===================== -->
+<div class="modal-overlay hidden" id="addUserModal">
+  <div class="modal-card" style="width:440px;">
+    <h3>Usuarios del consultorio</h3>
+    <p class="modal-sub">Cada quien inicia sesión con su propia contraseña.</p>
+
+    <div id="usersListWrap"></div>
+
+    <div style="border-top:1px dashed var(--line);margin:18px 0 14px;padding-top:16px;">
+      <p style="font-size:12.5px;font-weight:600;color:var(--ink);margin:0 0 12px;">Agregar nuevo usuario</p>
+      <div id="addUserError" class="banner banner-error hidden"></div>
+      <div class="field"><label>Nombre para mostrar</label><input id="newUserDisplayName" type="text" placeholder="Ej. Recepción"></div>
+      <div class="field"><label>Usuario</label><input id="newUserUsername" type="text" placeholder="usuario"></div>
+      <div class="field"><label>Contraseña</label><input id="newUserPassword" type="password" placeholder="mínimo 4 caracteres"></div>
+      <div class="field">
+        <label>Pregunta secreta</label>
+        <select id="newUserQuestionSelect" onchange="onSecretQuestionChange('newUser')">
+          <option value="¿Cuál es el nombre de tu primera mascota?">¿Cuál es el nombre de tu primera mascota?</option>
+          <option value="¿En qué ciudad naciste?">¿En qué ciudad naciste?</option>
+          <option value="¿Cuál era el apodo de tu infancia?">¿Cuál era el apodo de tu infancia?</option>
+          <option value="__custom__">Escribir mi propia pregunta…</option>
+        </select>
+      </div>
+      <div class="field hidden" id="newUserCustomQuestionField"><label>Pregunta</label><input id="newUserCustomQuestion" type="text"></div>
+      <div class="field"><label>Respuesta secreta</label><input id="newUserSecretAnswer" type="text"></div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeAddUserModal()">Cerrar</button>
+      <button class="btn btn-primary" style="width:auto;" onclick="submitAddUser()">Crear usuario</button>
+    </div>
+  </div>
+</div>
+
+<script src="renderer.js"></script>
+</body>
+</html>
