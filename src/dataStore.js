@@ -2,6 +2,38 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const clinicalConfig = require('./clinicalConfig');
+
+const TRASH_RETENTION_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const HISTORY_RECALL_DAYS = 180;
+
+function localDateKey(date = new Date()) {
+  const pad = (value) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function dateOnlyKey(value) {
+  if (!value) return '';
+  const raw = String(value);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+  const parsed = new Date(raw);
+  return Number.isFinite(parsed.getTime()) ? localDateKey(parsed) : '';
+}
+
+function calendarDaysBetween(fromKey, toKey) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fromKey) || !/^\d{4}-\d{2}-\d{2}$/.test(toKey)) return null;
+  const parse = (key) => {
+    const [year, month, day] = key.split('-').map(Number);
+    return Date.UTC(year, month - 1, day);
+  };
+  return Math.floor((parse(toKey) - parse(fromKey)) / DAY_MS);
+}
+
+function timeOrder(value) {
+  const match = /^(\d{1,2}):(\d{2})/.exec(String(value || ''));
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+}
 
 /**
  * Almacén de datos en un solo archivo JSON local (metadatos) + una carpeta
@@ -53,7 +85,21 @@ class DataStore {
     }
     if (data.settings && !data.settings.users) data.settings.users = [];
 
+    const needsPatientMigration = data.patients.some((patient) =>
+      !Number.isFinite(Date.parse(patient.antecedentesRevisadosAt || patient.medicalHistoryReviewedAt || ''))
+      || patient.antecedentesRevisadosPor === undefined
+      || !['permanente', 'temporal', 'mixta'].includes(patient.odontogramaModo)
+      || patient.signosVitales && patient.signosVitales.pesoKg === undefined);
+    data.patients = data.patients.map((patient) => this._normalizePatient(patient));
+    if (needsPatientMigration) {
+      this.data = data;
+      this._save();
+    }
     return data;
+  }
+
+  _normalizePatient(patient) {
+    return clinicalConfig.normalizePatient(patient);
   }
 
   _save() {
@@ -81,14 +127,29 @@ class DataStore {
     const { users, ...rest } = this.data.settings;
     return {
       ...rest,
+      autoLockMinutes: this._getAutoLockMinutes(),
       users: (users || []).map((u) => ({ id: u.id, username: u.username, displayName: u.displayName })),
     };
   }
 
   saveClinicInfo(info) {
-    this.data.settings = { ...this.data.settings, ...info };
+    const next = { ...info };
+    if (next.autoLockMinutes !== undefined) {
+      if (next.autoLockMinutes === null || next.autoLockMinutes === '') throw new Error('Selecciona una opción de bloqueo automático válida.');
+      const minutes = Number(next.autoLockMinutes);
+      if (![0, 5, 10, 15].includes(minutes)) throw new Error('El bloqueo automático debe ser 0, 5, 10 o 15 minutos.');
+      next.autoLockMinutes = minutes;
+    }
+    this.data.settings = { ...this.data.settings, ...next };
     this._save();
     return this.getSettings();
+  }
+
+  _getAutoLockMinutes() {
+    const stored = this.data.settings && this.data.settings.autoLockMinutes;
+    if (stored === undefined || stored === null || stored === '') return 10;
+    const minutes = Number(stored);
+    return [0, 5, 10, 15].includes(minutes) ? minutes : 10;
   }
 
   saveLogo(storedFileName) {
@@ -208,22 +269,155 @@ class DataStore {
 
   // ------------------------------------------------------------- pacientes
   listPatients(query) {
-    let list = this.data.patients;
+    let list = this.data.patients.filter((patient) => !patient.deletedAt);
     if (query && query.trim()) {
       const q = query.trim().toLowerCase();
-      list = list.filter((p) => p.nombre.toLowerCase().includes(q) || String(p.folio).includes(q));
+      list = list.filter((p) => {
+        const normalized = this._normalizePatient(p);
+        const medicalSearchText = [
+          p.padecimientos,
+          normalized.antecedentesMedicos.notasAdicionales,
+          normalized.antecedentesMedicos.enfermedades.otrosDetalle,
+          ...Object.values(normalized.antecedentesMedicos.enfermedades).filter((value) => typeof value === 'string'),
+          ...Object.values(normalized.antecedentesMedicos).flatMap((entry) => {
+            if (!entry || typeof entry !== 'object') return [];
+            return [entry.detalle, entry.tipo, entry.motivo, entry.meses, entry.frecuencia,
+              ...(Array.isArray(entry.condiciones) ? entry.condiciones : [])];
+          }),
+        ].filter(Boolean).join(' ').toLowerCase();
+        return [p.nombre, p.folio, p.telefono, p.tratamiento, medicalSearchText]
+          .some((value) => String(value || '').toLowerCase().includes(q));
+      });
     }
-    return list
-      .map((p) => ({ id: p.id, folio: p.folio, nombre: p.nombre, tratamiento: p.tratamiento || '' }))
+    const now = Date.now();
+    return list.map((p) => {
+      const patient = this._normalizePatient(p);
+      const needsReview = clinicalConfig.needsHistoryReview(p, now);
+      return {
+        id: p.id, folio: p.folio, nombre: p.nombre, tratamiento: p.tratamiento || '',
+        hasVitalRisk: clinicalConfig.getRiskAlerts(patient).length > 0,
+        hasPendingBalance: (this.financeFor(p.id)?.restante || 0) > 0,
+        missingConsent: !patient.consentimientoLegal.aceptado,
+        needsHistoryReview: needsReview,
+      };
+    })
       .sort((a, b) => b.folio - a.folio);
+  }
+
+  getDashboardSummary(now = new Date()) {
+    const today = localDateKey(now);
+    const activePatients = this.data.patients.filter((patient) => !patient.deletedAt);
+    const activeById = new Map(activePatients.map((patient) => [patient.id, patient]));
+    const todayCitas = this.data.citas
+      .filter((cita) => dateOnlyKey(cita.fecha) === today)
+      .map((cita) => {
+        const patient = activeById.get(cita.patientId);
+        return {
+          id: cita.id,
+          patientId: patient ? patient.id : null,
+          pacienteNombre: patient ? patient.nombre : (cita.pacienteNombreLibre || ''),
+          hora: cita.hora || '',
+          titulo: cita.titulo || '',
+          estado: cita.estado || 'pendiente',
+        };
+      })
+      .sort((a, b) => {
+        const aMinutes = timeOrder(a.hora);
+        const bMinutes = timeOrder(b.hora);
+        return aMinutes !== null && bMinutes !== null ? aMinutes - bMinutes : a.hora.localeCompare(b.hora);
+      });
+
+    const nowTime = now.getTime();
+    const hasFuturePendingAppointment = (patientId) => this.data.citas.some((cita) => {
+      if (cita.patientId !== patientId || !['pendiente', 'confirmada'].includes(String(cita.estado || 'pendiente').toLowerCase())) return false;
+      const dateKey = dateOnlyKey(cita.fecha);
+      if (!dateKey) return false;
+      if (dateKey > today) return true;
+      if (dateKey < today) return false;
+      const match = /^(\d{1,2}):(\d{2})/.exec(String(cita.hora || ''));
+      if (!match) return false;
+      const appointmentTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Number(match[1]), Number(match[2])).getTime();
+      return Number.isFinite(appointmentTime) && appointmentTime > nowTime;
+    });
+
+    const recallPatients = [];
+    const attentionPatients = [];
+    let patientsWithPendingBalance = 0;
+    activePatients.forEach((patient) => {
+      if ((this.financeFor(patient.id)?.restante || 0) > 0) patientsWithPendingBalance += 1;
+      const normalized = this._normalizePatient(patient);
+      const missingConsent = !normalized.consentimientoLegal.aceptado;
+      const needsHistoryReview = clinicalConfig.needsHistoryReview(patient, nowTime);
+      if (missingConsent || needsHistoryReview) {
+        attentionPatients.push({
+          id: patient.id,
+          nombre: patient.nombre,
+          folio: patient.folio,
+          missingConsent,
+          needsHistoryReview,
+        });
+      }
+
+      const sessions = this.data.sessions.filter((session) => session.patientId === patient.id);
+      let lastVisitAt = '';
+      if (sessions.length) {
+        const validSessions = sessions.map((session) => {
+          const visitKey = dateOnlyKey(session.fecha) || dateOnlyKey(session.createdAt);
+          return { date: session.fecha && dateOnlyKey(session.fecha) ? session.fecha : session.createdAt || session.fecha || '', key: visitKey };
+        }).filter((session) => session.key);
+        validSessions.sort((a, b) => b.key.localeCompare(a.key));
+        lastVisitAt = validSessions.length ? validSessions[0].date : '';
+      }
+      if (!lastVisitAt) lastVisitAt = patient.createdAt || '';
+      const visitKey = dateOnlyKey(lastVisitAt);
+      const daysSinceVisit = visitKey ? calendarDaysBetween(visitKey, today) : null;
+      if (daysSinceVisit !== null && daysSinceVisit > HISTORY_RECALL_DAYS && !hasFuturePendingAppointment(patient.id)) {
+        recallPatients.push({
+          id: patient.id,
+          nombre: patient.nombre,
+          folio: patient.folio,
+          telefono: patient.telefono || '',
+          lastVisitAt,
+          daysSinceVisit,
+        });
+      }
+    });
+
+    recallPatients.sort((a, b) => b.daysSinceVisit - a.daysSinceVisit);
+    attentionPatients.sort((a, b) => a.nombre.localeCompare(b.nombre));
+    return {
+      todayCitas,
+      recallPatients,
+      attentionPatients,
+      stats: {
+        totalPacientesActivos: activePatients.length,
+        citasHoy: todayCitas.length,
+        pacientesConSaldoPendiente: patientsWithPendingBalance,
+        pacientesRecall: recallPatients.length,
+      },
+    };
   }
 
   getPatient(id) {
     const p = this.data.patients.find((p) => p.id === id);
-    if (!p) return null;
+    if (!p || p.deletedAt) return null;
     const sessions = this.data.sessions.filter((s) => s.patientId === id).sort((a, b) => a.numero - b.numero);
     const fotos = this.listPhotos('patient', id);
-    return { ...p, sessions, fotos, finance: this.financeFor(id) };
+    return { ...this._normalizePatient(p), sessions, fotos, finance: this.financeFor(id) };
+  }
+
+  confirmHistoryUnchanged(patientId, reviewerLabel) {
+    const patient = this.data.patients.find((entry) => entry.id === patientId && !entry.deletedAt);
+    if (!patient) throw new Error('Paciente no encontrado.');
+    const reviewer = String(reviewerLabel || '').trim();
+    if (!reviewer) throw new Error('Indica quién confirmó la revisión de antecedentes.');
+    const reviewedAt = new Date().toISOString();
+    patient.antecedentesRevisadosAt = reviewedAt;
+    patient.antecedentesRevisadosPor = reviewer;
+    patient.medicalHistoryReviewedAt = reviewedAt;
+    patient.medicalHistoryReviewedBy = reviewer;
+    this._save();
+    return this.getPatient(patientId);
   }
 
   upsertPatient(payload) {
@@ -232,6 +426,7 @@ class DataStore {
     }
     const now = new Date().toISOString();
     const clean = {
+      ...payload,
       nombre: payload.nombre.trim(),
       fechaNacimiento: payload.fechaNacimiento || '',
       telefono: payload.telefono || '',
@@ -243,42 +438,151 @@ class DataStore {
       motivo: payload.motivo || '',
       costoTotal: Number(payload.costoTotal) || 0,
       anticipo: Number(payload.anticipo) || 0,
-      dientesPlan: Array.isArray(payload.dientesPlan) ? payload.dientesPlan : [],
-      dientesTratadosManual: Array.isArray(payload.dientesTratadosManual) ? payload.dientesTratadosManual : [],
+      dientesPlan: Array.isArray(payload.dientesPlan) ? payload.dientesPlan : undefined,
+      dientesTratadosManual: Array.isArray(payload.dientesTratadosManual) ? payload.dientesTratadosManual : undefined,
+      ...Object.fromEntries(['clinicalProfile', 'vitalSigns', 'medicalDetails', 'medicalHistory', 'exam', 'consent',
+        'signosVitales', 'antecedentesMedicos', 'examenEstomatologico', 'consentimientoLegal']
+        .map((key) => [key, payload[key] && typeof payload[key] === 'object' ? payload[key] : undefined])
+        .filter(([, value]) => value !== undefined)),
+      odontogramFindings: Array.isArray(payload.odontogramFindings) ? payload.odontogramFindings : undefined,
+      odontogramaRegistros: Array.isArray(payload.odontogramaRegistros) ? payload.odontogramaRegistros : undefined,
     };
 
     if (payload.id) {
       const idx = this.data.patients.findIndex((p) => p.id === payload.id);
       if (idx === -1) throw new Error('Paciente no encontrado.');
-      this.data.patients[idx] = { ...this.data.patients[idx], ...clean, updatedAt: now };
+      if (this.data.patients[idx].deletedAt) throw new Error('No se puede editar un expediente que está en la papelera.');
+      const current = this._normalizePatient(this.data.patients[idx]);
+      const nested = (key) => ({ ...(current[key] || {}), ...(clean[key] || {}) });
+      const medical = nested('antecedentesMedicos');
+      medical.enfermedades = { ...(current.antecedentesMedicos.enfermedades || {}), ...(clean.antecedentesMedicos && clean.antecedentesMedicos.enfermedades || {}) };
+      const exam = { ...(current.examenEstomatologico || {}), ...(clean.examenEstomatologico || {}) };
+      for (const key of Object.keys(current.examenEstomatologico || {})) {
+        exam[key] = { ...(current.examenEstomatologico[key] || {}), ...(clean.examenEstomatologico && clean.examenEstomatologico[key] || {}) };
+      }
+      const medicalReviewChanged = ['medicalHistory', 'medicalDetails', 'vitalSigns', 'signosVitales', 'antecedentesMedicos']
+        .some((key) => payload[key] !== undefined && JSON.stringify(clean[key]) !== JSON.stringify(current[key]));
+      const reviewedAt = medicalReviewChanged ? now : current.antecedentesRevisadosAt;
+      const reviewedBy = medicalReviewChanged
+        ? String(payload.antecedentesRevisadosPor || '')
+        : current.antecedentesRevisadosPor;
+      this.data.patients[idx] = this._normalizePatient({
+        ...current,
+        ...clean,
+        fechaNacimiento: payload.fechaNacimiento ?? current.fechaNacimiento,
+        telefono: payload.telefono ?? current.telefono,
+        domicilio: payload.domicilio ?? current.domicilio,
+        nacionalidad: payload.nacionalidad ?? current.nacionalidad,
+        padecimientos: payload.padecimientos ?? current.padecimientos,
+        tratamiento: payload.tratamiento ?? current.tratamiento,
+        duracionEstimada: payload.duracionEstimada ?? current.duracionEstimada,
+        motivo: payload.motivo ?? current.motivo,
+        costoTotal: payload.costoTotal !== undefined ? Number(payload.costoTotal) || 0 : current.costoTotal,
+        anticipo: payload.anticipo !== undefined ? Number(payload.anticipo) || 0 : current.anticipo,
+        dientesPlan: Array.isArray(payload.dientesPlan) ? payload.dientesPlan : current.dientesPlan,
+        dientesTratadosManual: Array.isArray(payload.dientesTratadosManual) ? payload.dientesTratadosManual : current.dientesTratadosManual,
+        clinicalProfile: { ...current.clinicalProfile, ...(clean.clinicalProfile || {}) },
+        vitalSigns: { ...current.vitalSigns, ...(clean.vitalSigns || {}) },
+        medicalDetails: { ...current.medicalDetails, ...(clean.medicalDetails || {}) },
+        medicalHistory: { ...current.medicalHistory, ...(clean.medicalHistory || {}) },
+        exam: { ...current.exam, ...(clean.exam || {}) },
+        consent: { ...current.consent, ...(clean.consent || {}) },
+        signosVitales: { ...current.signosVitales, ...(clean.signosVitales || {}) },
+        antecedentesMedicos: medical,
+        examenEstomatologico: exam,
+        consentimientoLegal: { ...current.consentimientoLegal, ...(clean.consentimientoLegal || {}) },
+        odontogramFindings: clean.odontogramFindings || current.odontogramFindings,
+        odontogramaRegistros: Array.isArray(clean.odontogramaRegistros) ? clean.odontogramaRegistros
+          : Array.isArray(clean.odontogramFindings) ? undefined : current.odontogramaRegistros,
+        antecedentesRevisadosAt: reviewedAt,
+        antecedentesRevisadosPor: reviewedBy,
+        medicalHistoryReviewedAt: reviewedAt,
+        medicalHistoryReviewedBy: reviewedBy,
+        updatedAt: now,
+      });
       this._save();
       return this.getPatient(payload.id);
     }
 
     const id = this.data.nextPatientId++;
     const folio = this.data.nextFolio++;
-    const patient = { id, folio, createdAt: now, updatedAt: now, ...clean };
+    const patient = this._normalizePatient({
+      fechaNacimiento: '', telefono: '', domicilio: '', nacionalidad: '', padecimientos: '', tratamiento: '',
+      duracionEstimada: '', motivo: '', costoTotal: 0, anticipo: 0, dientesPlan: [], dientesTratadosManual: [],
+      id, folio, createdAt: now, updatedAt: now, ...clean,
+      antecedentesRevisadosAt: clean.antecedentesRevisadosAt || now,
+      antecedentesRevisadosPor: clean.antecedentesRevisadosPor || '',
+      medicalHistoryReviewedAt: clean.antecedentesRevisadosAt || now,
+      medicalHistoryReviewedBy: clean.antecedentesRevisadosPor || '',
+    });
     this.data.patients.push(patient);
     this._save();
     return this.getPatient(id);
   }
 
-  deletePatient(id) {
-    const existed = this.data.patients.some((p) => p.id === id);
-    this.data.patients = this.data.patients.filter((p) => p.id !== id);
-    this.data.sessions = this.data.sessions.filter((s) => s.patientId !== id);
-    const orphanPhotos = this.data.photos.filter((ph) => ph.ownerType === 'patient' && ph.ownerId === id);
-    this.data.photos = this.data.photos.filter((ph) => !(ph.ownerType === 'patient' && ph.ownerId === id));
-    // las citas de un paciente eliminado se conservan pero se desligan (no se borra el historial de la agenda)
-    this.data.citas.forEach((c) => { if (c.patientId === id) c.patientId = null; });
+  deletePatient(id, username = '') {
+    const patient = this.data.patients.find((p) => p.id === id && !p.deletedAt);
+    if (!patient) return { existed: false };
+    patient.deletedAt = new Date().toISOString();
+    patient.deletedBy = String(username || '');
     this._save();
-    return { existed, orphanPhotos }; // orphanPhotos: para que main.js borre también los archivos en disco
+    return { existed: true };
+  }
+
+  listTrashPatients() {
+    const now = Date.now();
+    return this.data.patients.filter((patient) => Boolean(patient.deletedAt))
+      .map((patient) => {
+        const deletedAt = Date.parse(patient.deletedAt);
+        const ageDays = Number.isFinite(deletedAt) ? Math.max(0, Math.floor((now - deletedAt) / DAY_MS)) : 0;
+        return {
+          id: patient.id, folio: patient.folio, nombre: patient.nombre,
+          deletedAt: patient.deletedAt, deletedBy: patient.deletedBy || '',
+          daysRemaining: Math.max(0, TRASH_RETENTION_DAYS - ageDays),
+        };
+      })
+      .sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
+  }
+
+  restorePatient(id) {
+    const patient = this.data.patients.find((p) => p.id === id && p.deletedAt);
+    if (!patient) return { restored: false };
+    delete patient.deletedAt;
+    delete patient.deletedBy;
+    this._save();
+    return { restored: true };
+  }
+
+  purgePatient(id) {
+    const patient = this.data.patients.find((p) => p.id === id);
+    if (!patient || !patient.deletedAt) throw new Error('El expediente debe estar en la papelera antes de eliminarlo definitivamente.');
+    return this._purgePatients([patient]);
+  }
+
+  purgeExpiredTrash() {
+    const cutoff = Date.now() - TRASH_RETENTION_DAYS * DAY_MS;
+    const expired = this.data.patients.filter((patient) => patient.deletedAt && Date.parse(patient.deletedAt) <= cutoff);
+    if (!expired.length) return { purged: 0, orphanPhotos: [] };
+    return this._purgePatients(expired);
+  }
+
+  _purgePatients(patients) {
+    const ids = new Set(patients.map((patient) => patient.id));
+    const orphanPhotos = this.data.photos.filter((photo) => photo.ownerType === 'patient' && ids.has(photo.ownerId));
+    this.data.patients = this.data.patients.filter((patient) => !ids.has(patient.id));
+    this.data.sessions = this.data.sessions.filter((session) => !ids.has(session.patientId));
+    this.data.photos = this.data.photos.filter((photo) => !(photo.ownerType === 'patient' && ids.has(photo.ownerId)));
+    this.data.citas.forEach((appointment) => {
+      if (ids.has(appointment.patientId)) appointment.patientId = null;
+    });
+    this._save();
+    return { purged: patients.length, orphanPhotos };
   }
 
   // -------------------------------------------------------------- sesiones
   addSession(patientId, payload) {
     const patient = this.data.patients.find((p) => p.id === patientId);
-    if (!patient) throw new Error('Paciente no encontrado.');
+    if (!patient || patient.deletedAt) throw new Error('Paciente no encontrado.');
     const id = this.data.nextSessionId++;
     const numero = this.data.sessions.filter((s) => s.patientId === patientId).length + 1;
     const session = {
@@ -331,16 +635,75 @@ class DataStore {
   }
 
   // ----------------------------------------------------------------- fotos
-  addPhotoRecord({ ownerType, ownerId, storedName, originalName, caption }) {
-    const id = this.data.nextPhotoId++;
-    const record = { id, ownerType, ownerId, storedName, originalName, caption: caption || '', addedAt: new Date().toISOString() };
-    this.data.photos.push(record);
-    this._save();
-    return record;
+  addPhotoRecord(photo) {
+    return this.addPhotoRecords([photo])[0];
+  }
+  addPhotoRecords(photos) {
+    if (!Array.isArray(photos) || !photos.length) return [];
+    for (const photo of photos) {
+      if (!['patient', 'cita'].includes(photo.ownerType)) throw new Error('Tipo de propietario de adjunto inválido.');
+      if (!Number.isSafeInteger(photo.ownerId) || photo.ownerId < 1) throw new Error('Propietario de adjunto inválido.');
+      const ownerExists = photo.ownerType === 'patient'
+        ? Boolean(this.getPatient(photo.ownerId))
+        : Boolean(this.getCita(photo.ownerId));
+      if (!ownerExists) throw new Error('No se encontró el expediente o la cita para vincular el adjunto.');
+      if (!photo.storedName || path.basename(photo.storedName) !== photo.storedName) {
+        throw new Error('Nombre de archivo de adjunto inválido.');
+      }
+    }
+    const now = new Date().toISOString();
+    const records = photos.map((photo) => ({
+      id: this.data.nextPhotoId++,
+      ownerType: photo.ownerType,
+      ownerId: photo.ownerId,
+      storedName: photo.storedName,
+      originalName: String(photo.originalName || path.basename(photo.storedName)),
+      fileExt: String(photo.fileExt || path.extname(photo.storedName)).toLowerCase(),
+      mimeType: String(photo.mimeType || ''),
+      caption: String(photo.caption || ''),
+      addedAt: now,
+    }));
+    const nextPhotoId = this.data.nextPhotoId;
+    this.data.photos.push(...records);
+    try {
+      this._save();
+    } catch (error) {
+      this.data.photos = this.data.photos.filter((photo) => !records.some((record) => record.id === photo.id));
+      this.data.nextPhotoId = nextPhotoId - records.length;
+      throw error;
+    }
+    return records;
   }
   listPhotos(ownerType, ownerId) {
+    if (ownerType === 'patient') {
+      const patient = this.data.patients.find((entry) => entry.id === ownerId);
+      if (!patient) return [];
+      const relatedCitas = this.data.citas.filter((cita) => cita.patientId === ownerId);
+      const ownPhotos = this.data.photos
+        .filter((photo) => photo.ownerType === 'patient' && photo.ownerId === ownerId)
+        .map((photo) => ({ ...photo, origin: 'patient' }));
+      const citaPhotos = relatedCitas.flatMap((cita) => this.data.photos
+        .filter((photo) => photo.ownerType === 'cita' && photo.ownerId === cita.id)
+        .map((photo) => ({
+          ...photo,
+          origin: 'cita',
+          sourceCitaId: cita.id,
+          sourceCitaFecha: cita.fecha || '',
+          sourceCitaTitulo: cita.titulo || '',
+        })));
+      const seen = new Set();
+      return [...ownPhotos, ...citaPhotos]
+        .filter((photo) => {
+          const key = photo.storedName || `id:${photo.id}`;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        })
+        .sort((a, b) => new Date(a.addedAt) - new Date(b.addedAt));
+    }
     return this.data.photos
-      .filter((p) => p.ownerType === ownerType && p.ownerId === ownerId)
+      .filter((photo) => photo.ownerType === ownerType && photo.ownerId === ownerId)
+      .map((photo) => ({ ...photo, origin: ownerType }))
       .sort((a, b) => new Date(a.addedAt) - new Date(b.addedAt));
   }
   getPhoto(id) {
@@ -432,7 +795,8 @@ class DataStore {
 
   // -------------------------------------------------------------- reportes
   allPatientsForExport() {
-    return this.data.patients.map((p) => ({ ...p, finance: this.financeFor(p.id) }));
+    return this.data.patients.filter((patient) => !patient.deletedAt)
+      .map((p) => ({ ...p, finance: this.financeFor(p.id) }));
   }
 }
 

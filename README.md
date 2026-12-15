@@ -15,10 +15,11 @@ programa instalable en Windows/Mac/Linux, igual que Word o Excel.
   Anticipo se pueden tocar libremente. Hay un botón "Editar datos
   generales" para desbloquear todo cuando de verdad se necesite corregir
   algo.
-- **Odontograma interactivo**: numeración FDI igual a la de tu imagen de
-  referencia. Un diente puede estar sin seleccionar, "en plan" (color
-  claro) o "tratado" (color sólido, una vez que tiene una sesión guardada
-  que lo incluye).
+- **Odontograma interactivo FDI**: diagrama horizontal de 32 dientes con
+  cinco superficies y registro de diente completo. Cada registro conserva
+  hallazgo, etapa, nota, usuario y fecha; la tabla permite editar o eliminar
+  registros. Los datos legacy `dientesPlan` y `dientesTratadosManual` se
+  mantienen y se exponen como dientes disponibles en sesiones.
 - **Sesiones**: cada sesión se guarda o cancela de forma independiente al
   resto del expediente. Cada una muestra el costo total, lo pagado antes,
   el abono de esa sesión (único campo editable) y el restante después.
@@ -31,12 +32,6 @@ programa instalable en Windows/Mac/Linux, igual que Word o Excel.
   cada sesión — pensado como antecedente físico de respaldo). Ambos PDF
   llevan el logo de la clínica si se subió uno. Además, exportación de
   todos los pacientes a CSV.
-- **Odontograma con dos modos de pintura**: la leyenda debajo del diagrama
-  ("En plan de tratamiento" / "Ya tratado") funciona como selector — el
-  modo activo define qué pinta un clic sobre un diente. "Tratado" manual
-  sirve para marcar antecedentes previos a este sistema, sin necesidad de
-  crear una sesión. Los dientes que ya vienen de una sesión guardada no
-  se pueden desmarcar desde el diagrama.
 - **Modo oscuro**: botón en la pantalla de login y en la barra superior de
   la app. Se recuerda entre sesiones.
 - **Multiusuario**: el login ya no pide escribir el usuario — se elige de
@@ -68,9 +63,27 @@ programa instalable en Windows/Mac/Linux, igual que Word o Excel.
   nombre/folio) o quedar con un nombre libre para alguien que aún no
   tiene expediente. Si se borra el paciente, sus citas se conservan
   (solo se desligan) para no perder el historial de la agenda.
+- **Expediente clínico ampliado**: ficha de identificación, signos vitales,
+  estados estructurados para antecedentes, enfermedades y factores de riesgo,
+  examen estomatológico colapsable, consentimiento con nombre/representación,
+  fecha/hora y firma opcional. Los expedientes existentes reciben defaults
+  seguros sin reemplazar sus datos anteriores.
+- **Odontograma FDI por superficies**: permite varios hallazgos por diente y
+  superficie, con etapa, nota y trazabilidad de operador/fecha. El PDF
+  incluye diagrama vectorial, tabla de seis columnas, antecedentes, alerta
+  clínica, sesiones, consentimiento y firmas. La emisión requiere nombre del
+  firmante al aceptar el consentimiento; si no está aceptado, una confirmación
+  explícita permite exportar y el PDF indica que no fue aceptado.
+- **Configuración de clínica**: clínica y odontólogo responsable se capturan
+  en campos separados y pueden editarse después, junto con la cédula.
 - **Guardado de datos**: todo se guarda en un solo archivo JSON local en
   la carpeta de datos de la app (fácil de respaldar). No requiere
   instalar ningún motor de base de datos aparte.
+
+Los textos clínicos y de consentimiento se incorporan como herramientas de
+documentación; no certifican cumplimiento normativo ni sustituyen la
+valoración clínica, revisión legal o consentimiento específico requerido
+para cada procedimiento.
 
 ## Cómo correrlo en modo desarrollo
 
@@ -84,6 +97,12 @@ npm start
 
 Se abrirá la ventana de la app. La primera vez te pedirá configurar la
 clínica y crear tu usuario.
+
+Las pruebas unitarias se ejecutan sin instalar dependencias adicionales:
+
+```bash
+npm test
+```
 
 ## Cómo generar el instalador (.exe / .dmg / AppImage)
 
@@ -103,11 +122,21 @@ historias-clinicas-app/
 ├── preload.js            # puente seguro entre la ventana y el proceso principal
 ├── package.json
 ├── src/
-│   └── dataStore.js       # toda la lógica de datos (pacientes, sesiones, login)
-└── renderer/
-    ├── index.html         # estructura de las pantallas (login/setup y app)
-    ├── styles.css          # diseño visual
-    └── renderer.js         # lógica de la interfaz, conectada a la API vía window.api
+│   ├── clinicalConfig.js  # campos clínicos, antecedentes, consentimientos y defaults
+│   ├── clinicalRecordPrint.js # composición HTML/PDF del expediente
+│   ├── dataStore.js       # datos locales y normalización retrocompatible
+│   ├── odontogram.js      # geometría FDI compartida entre UI y PDF
+│   └── odontogramPrint.js # adaptador de impresión del odontograma
+├── renderer/
+│   ├── index.html         # estructura de las pantallas (login/setup y app)
+│   ├── styles.css         # diseño visual
+│   └── renderer.js        # lógica de la interfaz, conectada a la API vía window.api
+└── test/
+    ├── clinical-record.test.js # compatibilidad legacy, riesgos y odontograma/PDF
+    ├── dashboard-summary.test.js
+    ├── data-store-trash.test.js
+    ├── document-exports-ui.test.js
+    └── renderer-structure.test.js
 ```
 
 ### Por qué JSON en vez de una base de datos "de verdad"
