@@ -10,7 +10,8 @@
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder",
-    "reset": "node scripts/reset-data.js"
+    "reset": "node scripts/reset-data.js",
+    "test": "node --test"
   },
   "devDependencies": {
     "electron": "^31.0.0",

@@ -16,7 +16,7 @@
 <!-- ===================== LOGIN / CONFIGURACIÓN INICIAL ===================== -->
 <div id="screen-login" class="screen">
   <div class="login-card">
-    <button class="icon-btn theme-toggle" id="themeToggleLogin" title="Cambiar a modo oscuro" onclick="toggleDarkMode()" style="position:absolute;top:18px;right:18px;"></button>
+    <button class="icon-btn theme-toggle" id="themeToggleLogin" type="button" aria-label="Cambiar a modo oscuro" title="Cambiar a modo oscuro" onclick="toggleDarkMode()" style="position:absolute;top:18px;right:18px;"></button>
     <div class="brand-mark">
       <svg viewBox="0 0 24 24" fill="none" class="brand-icon" stroke-width="1.6"><path d="M12 3c-2.2 0-3.6 1.3-4.6 1.3C6.2 4.3 5 3.6 4 4.2c-1.4.9-1.7 3.6-1 6.2.8 3 2.4 7.6 3.7 9.2.7.9 1.3 1.4 2 1.4.9 0 1.2-1.6 1.6-3.1.3-1.1.6-1.9 1.7-1.9s1.4.8 1.7 1.9c.4 1.5.7 3.1 1.6 3.1.7 0 1.3-.5 2-1.4 1.3-1.6 2.9-6.2 3.7-9.2.7-2.6.4-5.3-1-6.2-1-.6-2.2.1-3.4 0-1-.5-2.4-1.5-4-1.5Z"/></svg>
     </div>
@@ -26,7 +26,8 @@
       <p class="clinic-name">Configura tu clínica</p>
       <p class="clinic-sub">Solo se pide una vez, al instalar</p>
       <div id="setupError" class="banner banner-error hidden"></div>
-      <div class="field"><label>Nombre de la clínica / doctor(a)</label><input id="setupClinicName" type="text" placeholder="Ej. Consultorio Dental García"></div>
+      <div class="field"><label>Nombre de la clínica</label><input id="setupClinicName" type="text" placeholder="Ej. Odo Integra"></div>
+      <div class="field"><label>Nombre del odontólogo responsable</label><input id="setupDoctorName" type="text" placeholder="Ej. Alejandra Gomez"></div>
       <div class="field"><label>Cédula profesional</label><input id="setupCedula" type="text" placeholder="Ej. 1234567"></div>
 
       <div class="field">
@@ -93,6 +94,9 @@
 <!-- ===================== APP ===================== -->
 <div id="screen-app" class="screen">
   <div class="topbar">
+    <button class="icon-btn" id="sidebarToggleBtn" type="button" aria-label="Mostrar u ocultar panel lateral" aria-expanded="true" aria-controls="view-patients view-agenda" title="Ocultar panel lateral (Ctrl+B)" onclick="toggleSidebar()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+    </button>
     <div class="brand-mark" id="topbarBrandMark">
       <svg viewBox="0 0 24 24" fill="none" class="brand-icon" stroke-width="1.6"><path d="M12 3c-2.2 0-3.6 1.3-4.6 1.3C6.2 4.3 5 3.6 4 4.2c-1.4.9-1.7 3.6-1 6.2.8 3 2.4 7.6 3.7 9.2.7.9 1.3 1.4 2 1.4.9 0 1.2-1.6 1.6-3.1.3-1.1.6-1.9 1.7-1.9s1.4.8 1.7 1.9c.4 1.5.7 3.1 1.6 3.1.7 0 1.3-.5 2-1.4 1.3-1.6 2.9-6.2 3.7-9.2.7-2.6.4-5.3-1-6.2-1-.6-2.2.1-3.4 0-1-.5-2.4-1.5-4-1.5Z"/></svg>
     </div>
@@ -101,23 +105,112 @@
       <div class="cdoc" id="appDoctorName">Odontología integral</div>
     </div>
     <div class="nav-tabs">
+      <button class="nav-tab" id="navHomeBtn" onclick="switchView('home')">Inicio</button>
       <button class="nav-tab active" id="navPatientsBtn" onclick="switchView('patients')">Pacientes</button>
       <button class="nav-tab" id="navAgendaBtn" onclick="switchView('agenda')">Agenda</button>
+      <button class="nav-tab" id="navSettingsBtn" onclick="openClinicSettings()">Configuración</button>
     </div>
     <div class="topbar-spacer"></div>
     <div class="topbar-right">
       <div class="topbar-date">Hoy · <span class="mono" id="todayDate"></span></div>
       <div class="avatar-chip"><span class="dot" id="userInitial">U</span> <span id="userLabel">usuario</span></div>
-      <button class="icon-btn" title="Agregar usuario del consultorio" onclick="openAddUserModal()">
+      <button class="icon-btn" type="button" aria-label="Agregar usuario del consultorio" title="Agregar usuario del consultorio" onclick="openAddUserModal()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
       </button>
-      <button class="icon-btn theme-toggle" id="themeToggleApp" title="Cambiar a modo oscuro" onclick="toggleDarkMode()"></button>
-      <button class="icon-btn" title="Cerrar sesión" onclick="logout()">
+      <button class="icon-btn" type="button" aria-label="Configuración de clínica" title="Configuración de clínica" onclick="openClinicSettings()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.6 2.8-.2-.1a1.8 1.8 0 0 0-1.8 0l-.2.1h-3.2l-.1-.2a1.8 1.8 0 0 0-1.3-1.1l-.2-.1-1.6-2.8.1-.2a1.8 1.8 0 0 0 0-1.8l-.1-.2 1.6-2.8.2.1a1.8 1.8 0 0 0 1.8 0l.2-.1h3.2l.1.2a1.8 1.8 0 0 0 1.3 1.1l.2.1 1.6 2.8z" transform="translate(-2 -2) scale(1.15)"/></svg>
+      </button>
+      <button class="icon-btn theme-toggle" id="themeToggleApp" type="button" aria-label="Cambiar a modo oscuro" title="Cambiar a modo oscuro" onclick="toggleDarkMode()"></button>
+      <button class="icon-btn" type="button" aria-label="Cerrar sesión" title="Cerrar sesión" onclick="logout()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
       </button>
     </div>
   </div>
   <svg class="arc-divider" viewBox="0 0 1000 14" preserveAspectRatio="none"><path d="M0,2 Q500,16 1000,2"/></svg>
+
+  <!-- ===================== VISTA: INICIO ===================== -->
+  <main class="body-wrap view home-dashboard" id="view-home" aria-labelledby="homeGreeting">
+    <div class="home-dashboard-content">
+      <header class="home-welcome">
+        <div>
+          <p class="home-eyebrow">PANEL DE CONTROL</p>
+          <h1 id="homeGreeting">Bienvenido, <span id="homeUserName">usuario</span></h1>
+          <p class="home-date" id="homeCurrentDate"></p>
+        </div>
+        <div class="home-quick-actions" aria-label="Acciones rápidas">
+          <button type="button" class="btn btn-ghost" onclick="switchView('patients'); clearForm();">
+            <span aria-hidden="true">＋</span> Nuevo paciente
+          </button>
+          <button type="button" class="btn btn-primary home-new-appointment" onclick="switchView('agenda'); clearCitaForm(); document.getElementById('citaTitulo').focus();">
+            <span aria-hidden="true">＋</span> Nueva cita
+          </button>
+        </div>
+      </header>
+
+      <section class="home-kpis" aria-label="Resumen de la clínica">
+        <article class="home-kpi-card">
+          <span class="home-kpi-label">Pacientes activos</span>
+          <strong class="home-kpi-value" id="homeActivePatients">—</strong>
+          <span class="home-kpi-foot">Expedientes vigentes</span>
+        </article>
+        <article class="home-kpi-card">
+          <span class="home-kpi-label">Citas de hoy</span>
+          <strong class="home-kpi-value" id="homeTodayAppointments">—</strong>
+          <span class="home-kpi-foot">En la agenda del día</span>
+        </article>
+        <article class="home-kpi-card">
+          <span class="home-kpi-label">Saldos pendientes</span>
+          <strong class="home-kpi-value" id="homePendingBalances">—</strong>
+          <span class="home-kpi-foot">Pacientes con saldo por revisar</span>
+        </article>
+        <article class="home-kpi-card">
+          <span class="home-kpi-label">Pacientes por recordar</span>
+          <strong class="home-kpi-value" id="homeRecallCount">—</strong>
+          <span class="home-kpi-foot">Seguimiento recomendado</span>
+        </article>
+      </section>
+
+      <div class="home-dashboard-grid">
+        <section class="home-panel home-appointments-panel" aria-labelledby="homeAppointmentsHeading">
+          <div class="home-panel-heading">
+            <div>
+              <p class="home-eyebrow">AGENDA</p>
+              <h2 id="homeAppointmentsHeading">Citas de hoy</h2>
+            </div>
+            <button type="button" class="home-text-button" onclick="switchView('agenda')">Ver agenda <span aria-hidden="true">→</span></button>
+          </div>
+          <div id="homeAppointments" class="home-list" role="list" aria-live="polite">
+            <p class="home-status">Cargando citas…</p>
+          </div>
+        </section>
+        <div class="home-side-panels">
+          <section class="home-panel" aria-labelledby="homeRecallHeading">
+            <div class="home-panel-heading">
+              <div>
+                <p class="home-eyebrow">SEGUIMIENTO</p>
+                <h2 id="homeRecallHeading">Pacientes para recordar</h2>
+              </div>
+            </div>
+            <div id="homeRecallPatients" class="home-list home-compact-list" role="list" aria-live="polite">
+              <p class="home-status">Cargando pacientes…</p>
+            </div>
+          </section>
+          <section class="home-panel" aria-labelledby="homeAttentionHeading">
+            <div class="home-panel-heading">
+              <div>
+                <p class="home-eyebrow">PENDIENTES</p>
+                <h2 id="homeAttentionHeading">Requieren atención</h2>
+              </div>
+            </div>
+            <div id="homeAttentionPatients" class="home-list home-compact-list" role="list" aria-live="polite">
+              <p class="home-status">Cargando pacientes…</p>
+            </div>
+          </section>
+        </div>
+      </div>
+      <p class="home-dashboard-error hidden" id="homeDashboardError" role="alert"></p>
+    </div>
+  </main>
 
   <div class="body-wrap view active" id="view-patients">
     <!-- SIDEBAR -->
@@ -132,12 +225,14 @@
           Nuevo paciente
         </button>
         <button class="btn btn-ghost btn-sm" style="width:100%;margin-top:8px;justify-content:center;" onclick="exportCSV()">Exportar todos (CSV)</button>
+        <button class="btn btn-ghost btn-sm trash-open-btn" id="trashOpenBtn" onclick="openTrashModal()">Papelera (0)</button>
       </div>
       <div class="patient-list" id="patientList"></div>
     </div>
 
     <!-- MAIN -->
     <div class="main">
+      <div id="patientSaveToast" class="save-toast" role="status" aria-live="polite" aria-atomic="true"></div>
       <div id="formBanner" class="banner hidden" style="margin:0 0 16px;"></div>
 
       <div class="record-head">
@@ -167,14 +262,58 @@
                 <svg class="dd-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 15h6M9 11h3"/></svg>
                 <span>Historia clínica completa<br><small>Datos, diagrama dental y sesiones — antecedente físico</small></span>
               </button>
+              <button onclick="openPostOpModal()">
+                <svg class="dd-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M3 12h18"/><rect x="4" y="4" width="16" height="16" rx="3"/></svg>
+                <span>Indicaciones postoperatorias<br><small>Cuidados y medicamentos para el paciente</small></span>
+              </button>
+              <button onclick="openJustificationModal()">
+                <svg class="dd-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3h8l4 4v14H4V3z"/><path d="M8 12h8M8 16h6M15 3v5h5"/></svg>
+                <span>Justificante de asistencia<br><small>Constancia para trabajo, escuela u otro</small></span>
+              </button>
             </div>
           </div>
           <button class="btn btn-danger" onclick="deletePatientHandler()">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
             Eliminar
           </button>
+          <div class="patient-save-controls is-clean" id="patientSaveControls" aria-hidden="true">
+            <span class="dirty-label">● Sin guardar</span>
+            <span id="saveStatus" class="save-status" role="status" aria-live="polite"></span>
+            <button type="button" class="btn btn-ghost" onclick="cancelChanges()">Descartar</button>
+            <button type="button" class="btn btn-save" onclick="saveGeneral()">Guardar</button>
+          </div>
         </div>
       </div>
+
+      <div id="vitalRiskBanner" class="risk-banner hidden" role="alert"></div>
+      <div id="historyReviewBanner" class="history-review-banner hidden" role="status"></div>
+      <div class="record-tabs" role="tablist" aria-label="Secciones del expediente del paciente">
+        <button class="record-tab active" id="recordTabGeneral" role="tab" aria-selected="true" aria-controls="patientPanelGeneral" onclick="switchPatientTab('general')">General</button>
+        <button class="record-tab" id="recordTabHistory" role="tab" aria-selected="false" aria-controls="patientPanelHistory" onclick="switchPatientTab('history')">Historia médica</button>
+        <button class="record-tab" id="recordTabOdontogram" role="tab" aria-selected="false" aria-controls="patientPanelOdontogram" onclick="switchPatientTab('odontogram')">Odontograma</button>
+        <button class="record-tab" id="recordTabSessions" role="tab" aria-selected="false" aria-controls="patientPanelSessions" onclick="switchPatientTab('sessions')">Sesiones y pagos</button>
+        <button class="record-tab" id="recordTabPhotos" role="tab" aria-selected="false" aria-controls="patientPanelPhotos" onclick="switchPatientTab('photos')">Fotos / Rx</button>
+      </div>
+      <div id="patientPanelGeneral" class="record-tab-panel active" role="tabpanel" aria-labelledby="recordTabGeneral">
+        <div class="section" id="vitalSignsSection">
+          <div class="section-label"><div class="sl-icon">♥</div><h2>Signos vitales y clasificación ASA</h2></div>
+          <div class="grid lockable clinical-vitals-grid" id="vitalSignFields"></div>
+        </div>
+      </div>
+      <div id="patientPanelHistory" class="record-tab-panel" role="tabpanel" aria-labelledby="recordTabHistory" hidden></div>
+      <div id="patientPanelOdontogram" class="record-tab-panel" role="tabpanel" aria-labelledby="recordTabOdontogram" hidden></div>
+      <div id="patientPanelSessions" class="record-tab-panel" role="tabpanel" aria-labelledby="recordTabSessions" hidden>
+        <div class="section">
+          <div class="section-label"><h2>Resumen financiero</h2></div>
+          <div class="finance-strip">
+            <div class="finance-cell"><div class="fc-label">Costo total</div><div class="fc-val" id="tabFinanceTotal">$0.00</div></div>
+            <div class="finance-cell"><div class="fc-label">Anticipo</div><div class="fc-val" id="tabFinanceDeposit">$0.00</div></div>
+            <div class="finance-cell"><div class="fc-label">Pagado a la fecha</div><div class="fc-val" id="tabFinancePaid">$0.00</div></div>
+            <div class="finance-cell"><div class="fc-label">Restante</div><div class="fc-val" id="tabFinanceRemaining">$0.00</div></div>
+          </div>
+        </div>
+      </div>
+      <div id="patientPanelPhotos" class="record-tab-panel" role="tabpanel" aria-labelledby="recordTabPhotos" hidden></div>
 
       <svg class="arc-divider" viewBox="0 0 1000 14" preserveAspectRatio="none"><path d="M0,2 Q500,16 1000,2"/></svg>
 
@@ -191,21 +330,38 @@
         <div class="grid lockable">
           <div class="field-block field-lg"><label>Nombre completo</label><input id="fNombre" type="text" placeholder="Nombre del paciente"></div>
           <div class="field-block"><label>Fecha de nacimiento</label><input id="fFechaNacimiento" type="date"></div>
+          <div class="field-block"><label>Edad calculada</label><output id="fEdad" class="field-output">—</output></div>
           <div class="field-block"><label>Teléfono</label><input id="fTelefono" type="text"></div>
           <div class="field-block"><label>Nacionalidad</label><input id="fNacionalidad" type="text"></div>
           <div class="field-block field-lg"><label>Domicilio</label><input id="fDomicilio" type="text"></div>
         </div>
+        <div class="grid lockable clinical-profile-grid" id="clinicalProfileFields"></div>
       </div>
 
       <!-- HISTORIAL -->
       <div class="section">
         <div class="section-label">
           <div class="sl-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 15h6M9 11h3"/></svg></div>
-          <h2>Historial clínico</h2>
+          <h2>Antecedentes médicos y factores de riesgo</h2>
+        </div>
+        <div id="historyReviewInline" class="history-review-banner history-review-inline hidden" role="status"></div>
+        <div class="section-label">
+          <button type="button" class="btn btn-ghost btn-sm" onclick="openDoseCalculator()">Calculadora orientativa de anestésico</button>
         </div>
         <div class="grid lockable">
-          <div class="field-block field-full"><label>Padecimientos / alergias</label><textarea id="fPadecimientos"></textarea></div>
+          <div class="field-block field-full"><label>Notas adicionales de antecedentes médicos</label><textarea id="fPadecimientos"></textarea></div>
         </div>
+        <div class="risk-groups lockable" id="medicalRiskFields"></div>
+        <div class="grid lockable" id="medicalDetailFields"></div>
+        <div class="structured-history lockable" id="structuredHistoryFields"></div>
+      </div>
+
+      <div class="section">
+        <div class="section-label"><div class="sl-icon">+</div><h2>Examen clínico estomatológico</h2></div>
+        <details class="clinical-details lockable">
+          <summary>Tejidos duros, blandos, oclusión, hábitos e higiene bucal</summary>
+          <div id="clinicalExamFields"></div>
+        </details>
       </div>
 
       <!-- TRATAMIENTO -->
@@ -244,32 +400,40 @@
       <div class="section">
         <div class="section-label">
           <div class="sl-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3c-2.2 0-3.6 1.3-4.6 1.3C6.2 4.3 5 3.6 4 4.2c-1.4.9-1.7 3.6-1 6.2.8 3 2.4 7.6 3.7 9.2.7.9 1.3 1.4 2 1.4.9 0 1.2-1.6 1.6-3.1.3-1.1.6-1.9 1.7-1.9s1.4.8 1.7 1.9c.4 1.5.7 3.1 1.6 3.1.7 0 1.3-.5 2-1.4 1.3-1.6 2.9-6.2 3.7-9.2.7-2.6.4-5.3-1-6.2-1-.6-2.2.1-3.4 0-1-.5-2.4-1.5-4-1.5Z"/></svg></div>
-          <h2>Dientes a tratar</h2>
+          <h2>Odontograma clínico</h2>
         </div>
         <div class="odontogram-card">
-          <p class="odontogram-hint">Haz clic en los dientes del plan de tratamiento (numeración FDI). Quedarán disponibles para marcar en cada sesión.</p>
-          <div class="odontogram-arches">
-            <div class="arch-block" id="archUpper">
-              <span class="side-label" style="left:6px;">Superior derecha</span>
-              <span class="side-label" style="right:6px;">Superior izquierda</span>
-              <span class="arch-label" style="top:108px;">Maxilar superior</span>
+          <div class="odontogram-mode-row">
+            <label for="odontogramaModo">Modo de dentición</label>
+            <select id="odontogramaModo" class="lockable" onchange="onOdontogramModeChange()">
+              <option value="permanente">Permanente</option><option value="temporal">Temporal</option><option value="mixta">Mixta</option>
+            </select>
+          </div>
+          <p class="odontogram-hint">Selecciona una superficie dental para agregar hallazgos independientes. Los registros permanentes existentes se conservan y siguen disponibles.</p>
+          <div id="surfaceOdontogram"></div>
+          <div class="odontogram-stage-legend" id="odontogramStageLegend"></div>
+          <div class="finding-editor hidden" id="findingEditor">
+            <div class="finding-editor-heading" id="findingEditorHeading"></div>
+            <div class="grid">
+              <div class="field-block"><label>Diente</label><output id="findingTooth" class="field-output"></output></div>
+              <div class="field-block"><label>Hallazgo</label><select id="findingType"></select></div>
+              <div class="field-block"><label>Superficie</label><select id="findingSurface"></select></div>
+              <div class="field-block"><label>Etapa</label><select id="findingStage"></select></div>
+              <div class="field-block"><label>Usuario que registra</label><input id="findingOperator" type="text" readonly></div>
+              <div class="field-block field-full"><label>Nota</label><textarea id="findingNote"></textarea></div>
             </div>
-            <div class="arch-block lower" id="archLower">
-              <span class="side-label" style="left:6px;">Inferior derecha</span>
-              <span class="side-label" style="right:6px;">Inferior izquierda</span>
-              <span class="arch-label" style="top:56px;">Maxilar inferior</span>
+            <div class="finding-editor-actions">
+              <button class="btn btn-ghost btn-sm" onclick="closeFindingEditor()">Cancelar</button>
+              <button class="btn btn-save btn-sm" onclick="saveOdontogramFinding()">Guardar hallazgo</button>
             </div>
+          </div>
+          <div class="table-wrap">
+            <table class="findings-table">
+              <thead><tr><th>Diente</th><th>Superficie</th><th>Hallazgo</th><th>Etapa</th><th>Nota</th><th>Registro</th></tr></thead>
+              <tbody id="odontogramFindingsRows"></tbody>
+            </table>
           </div>
           <div class="chip-row" id="teethChips"></div>
-          <div class="odontogram-legend">
-            <button type="button" class="legend-item active" id="legendPlanned" onclick="setPaintMode('plan')">
-              <span class="legend-swatch planned"></span> En plan de tratamiento
-            </button>
-            <button type="button" class="legend-item" id="legendTreated" onclick="setPaintMode('tratado')">
-              <span class="legend-swatch treated"></span> Ya tratado (con sesión guardada)
-            </button>
-          </div>
-          <p class="odontogram-mode-hint" id="paintModeHint">Modo activo: marcar dientes en el plan — haz clic en un diente para agregarlo o quitarlo.</p>
         </div>
       </div>
 
@@ -290,7 +454,7 @@
           <div class="sl-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></div>
           <h2>Fotos y radiografías</h2>
         </div>
-        <div class="photo-gallery" id="patientPhotoGallery"></div>
+        <div class="photo-gallery" id="patientPhotoGallery" data-photo-gallery="patient" aria-label="Adjuntos del expediente"></div>
       </div>
 
       <!-- SESIONES -->
@@ -302,18 +466,32 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" style="width:13px;height:13px;"><path d="M12 5v14M5 12h14"/></svg>
             Agregar sesión
           </button>
+          <button class="btn btn-ghost btn-sm" onclick="openDoseCalculator()">Calculadora orientativa de anestésico</button>
         </div>
         <div class="sessions-list" id="sessionsList"></div>
       </div>
 
-      <div class="bottom-bar">
-        <span id="saveStatus" style="font-size:12px;color:var(--ink-faint);margin-right:auto;align-self:center;"></span>
-        <button class="btn btn-ghost" onclick="cancelChanges()">Cancelar</button>
-        <button class="btn btn-save" onclick="saveGeneral()">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>
-          Guardar cambios
-        </button>
+      <div class="section">
+        <div class="section-label"><div class="sl-icon">✓</div><h2>Consentimiento informado y aceptación de responsabilidad del paciente</h2></div>
+        <div class="consent-box">
+          <h3 id="consentTitle"></h3>
+          <div id="consentText"></div>
+          <div id="consentRiskSummary" class="consent-risk-summary hidden"></div>
+          <div class="grid lockable consent-fields">
+            <div class="field-block field-lg"><label>Nombre completo del paciente o tutor/responsable legal</label><input id="fConsentNombre" type="text"></div>
+            <div class="field-block"><label>Parentesco o carácter de representación</label><input id="consentRelationship" type="text"></div>
+            <div class="field-block"><label>Fecha/hora de aceptación</label><output id="consentAcceptedAt" class="field-output">Pendiente</output></div>
+          </div>
+          <label class="consent-check lockable"><input id="consentTutor" type="checkbox"> Firma tutor / responsable legal (menor de edad)</label>
+          <label class="consent-check lockable"><input id="fConsentAceptado" type="checkbox" onchange="onConsentAcceptedChange()"> Confirmo que el paciente (o su tutor/responsable legal) ha leído, comprendido y aceptado los términos de veracidad y responsabilidad clínica.</label>
+          <div class="consent-signature lockable">
+            <span>Firma digital opcional — traza dentro del recuadro; también puede firmarse en papel.</span>
+            <canvas id="consentSignature" width="520" height="120" aria-label="Firma digital opcional"></canvas>
+            <button type="button" class="btn btn-ghost btn-sm lockable-btn" onclick="clearConsentSignature()">Limpiar firma</button>
+          </div>
+        </div>
       </div>
+
     </div>
   </div>
 
@@ -326,6 +504,7 @@
           <input type="date" id="agendaDate" onchange="agendaDateChanged()">
           <button onclick="agendaShiftDay(1)" title="Día siguiente">›</button>
         </div>
+
         <button class="btn-new" onclick="clearCitaForm()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M12 5v14M5 12h14"/></svg>
           Nueva cita
@@ -386,18 +565,139 @@
 
       <div class="section">
         <div class="section-label"><h2>Fotos</h2></div>
-        <div class="photo-gallery" id="citaPhotoGallery"></div>
+        <div class="photo-gallery" id="citaPhotoGallery" data-photo-gallery="cita" aria-label="Adjuntos de la cita"></div>
       </div>
 
-      <div class="bottom-bar">
-        <span id="citaSaveStatus" style="font-size:12px;color:var(--ink-faint);margin-right:auto;align-self:center;"></span>
+      <div class="bottom-bar agenda-bottom-bar">
+        <span id="citaSaveStatus" class="save-status" role="status" aria-live="polite"></span>
         <button class="btn btn-save" onclick="saveCita()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>
           Guardar cita
         </button>
       </div>
     </div>
+</div>
+
+<!-- ===================== VISTA: CONFIGURACIÓN ===================== -->
+<main class="body-wrap view settings-view" id="view-settings" aria-labelledby="settingsHeading">
+  <div class="settings-content">
+    <header class="settings-heading">
+      <p class="home-eyebrow">PREFERENCIAS</p>
+      <h1 id="settingsHeading">Configuración de la clínica</h1>
+      <p>Actualiza los datos que aparecen en el encabezado y en los documentos exportados.</p>
+    </header>
+    <div id="clinicSettingsError" class="banner banner-error hidden" role="alert"></div>
+    <div id="clinicSettingsStatus" class="banner banner-info hidden" role="status" aria-live="polite"></div>
+    <section class="settings-card" aria-labelledby="clinicBrandingHeading">
+      <h2 id="clinicBrandingHeading">Datos de la clínica</h2>
+      <div class="settings-fields">
+        <div class="field"><label for="clinicSettingsName">Nombre de la clínica</label><input id="clinicSettingsName" type="text" autocomplete="organization"></div>
+        <div class="field"><label for="clinicSettingsDoctor">Odontólogo responsable / subtítulo</label><input id="clinicSettingsDoctor" type="text"></div>
+        <div class="field"><label for="clinicSettingsCedula">Cédula profesional</label><input id="clinicSettingsCedula" type="text"></div>
+        <div class="field"><label for="clinicSettingsPhone">Teléfono del consultorio</label><input id="clinicSettingsPhone" type="tel" autocomplete="tel"></div>
+        <div class="field settings-field-wide"><label for="clinicSettingsAddress">Dirección del consultorio</label><input id="clinicSettingsAddress" type="text" autocomplete="street-address"></div>
+      </div>
+      <div class="settings-logo-row">
+        <div>
+          <h3>Logotipo</h3>
+          <p class="settings-help">Se usará en el encabezado y en los próximos documentos PDF.</p>
+        </div>
+        <img id="clinicSettingsLogoPreview" class="settings-logo-preview hidden" alt="Vista previa del logotipo de la clínica">
+        <button type="button" class="btn btn-ghost" onclick="uploadClinicLogo()">Seleccionar logotipo…</button>
+      </div>
+      <div class="settings-actions">
+        <button type="button" class="btn btn-primary" onclick="saveClinicSettings()">Guardar datos de clínica</button>
+      </div>
+    </section>
+    <section class="settings-card settings-tools-card" aria-labelledby="settingsToolsHeading">
+      <h2 id="settingsToolsHeading">Seguridad y datos</h2>
+      <div class="settings-tool-row">
+        <div>
+          <h3>Bloqueo por inactividad</h3>
+          <p class="settings-help">El cambio se guarda y aplica de inmediato a esta sesión.</p>
+        </div>
+        <select id="autoLockMinutes" aria-label="Tiempo de bloqueo automático por inactividad" onchange="saveAutoLockSetting()">
+          <option value="0">Desactivado</option><option value="5">5 minutos</option>
+          <option value="10">10 minutos</option><option value="15">15 minutos</option>
+        </select>
+      </div>
+      <div class="settings-tool-row">
+        <div>
+          <h3>Usuarios</h3>
+          <p class="settings-help">Administra accesos individuales con contraseña y pregunta secreta.</p>
+        </div>
+        <button type="button" class="btn btn-ghost" onclick="openAddUserModal()">Administrar usuarios</button>
+      </div>
+      <div class="settings-tool-row">
+        <div>
+          <h3>Respaldo de datos</h3>
+          <p class="settings-help">Copia expedientes, fotos y logotipo a una carpeta elegida. Se crea una subcarpeta nueva, sin sobrescribir respaldos anteriores.</p>
+        </div>
+        <button type="button" class="btn btn-ghost" id="backupDataBtn" onclick="backupClinicData()">Crear respaldo…</button>
+      </div>
+      <div id="backupStatus" class="settings-backup-status" role="status" aria-live="polite"></div>
+    </section>
   </div>
+</main>
+</div>
+
+<div class="modal-overlay hidden" id="postOpModal" role="dialog" aria-modal="true" aria-labelledby="postOpModalTitle" aria-describedby="postOpModalDescription">
+  <form class="modal-card document-modal-card" id="postOpForm" onsubmit="submitPostOpPDF(event)">
+    <h3 id="postOpModalTitle">Indicaciones postoperatorias</h3>
+    <p class="modal-sub" id="postOpModalDescription">Prepara una hoja de cuidados y medicamentos para el paciente seleccionado.</p>
+    <div class="document-patient-summary" id="postOpPatientSummary"></div>
+    <div id="postOpError" class="banner banner-error hidden" role="alert"></div>
+    <div id="postOpStatus" class="banner banner-info hidden" role="status" aria-live="polite"></div>
+    <div class="field"><label for="postOpTemplate">Plantilla de atención</label>
+      <select id="postOpTemplate">
+        <option value="">Indicaciones personalizadas</option>
+        <option value="Extracción dental">Extracción dental</option>
+        <option value="Endodoncia">Endodoncia</option>
+        <option value="Implante dental">Implante dental</option>
+        <option value="Cirugía oral">Cirugía oral</option>
+        <option value="Tratamiento periodontal">Tratamiento periodontal</option>
+        <option value="Restauración dental">Restauración dental</option>
+      </select>
+    </div>
+    <div class="field"><label for="postOpDate">Fecha de atención</label><input id="postOpDate" type="date" required></div>
+    <div class="field"><label for="postOpText">Cuidados e indicaciones</label>
+      <textarea id="postOpText" rows="5" maxlength="1800" required aria-describedby="postOpTextHelp"></textarea>
+      <small id="postOpTextHelp" class="document-help">Personaliza las indicaciones según el procedimiento y la valoración del odontólogo.</small>
+    </div>
+    <div class="field"><label for="postOpMedications">Medicamentos y horarios (opcional)</label>
+      <textarea id="postOpMedications" rows="3" maxlength="900" aria-describedby="postOpMedicationHelp" placeholder="Ej. Medicamento, dosis y horario indicado"></textarea>
+      <small id="postOpMedicationHelp" class="document-help">Incluye únicamente el esquema prescrito o confirmado por el profesional tratante.</small>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" type="button" onclick="closeDocumentModal('postOpModal')">Cancelar</button>
+      <button class="btn btn-primary document-submit" id="postOpSubmitBtn" type="submit">Guardar PDF</button>
+    </div>
+  </form>
+</div>
+
+<div class="modal-overlay hidden" id="justificationModal" role="dialog" aria-modal="true" aria-labelledby="justificationModalTitle" aria-describedby="justificationModalDescription">
+  <form class="modal-card document-modal-card" id="justificationForm" onsubmit="submitJustificationPDF(event)">
+    <h3 id="justificationModalTitle">Justificante de asistencia</h3>
+    <p class="modal-sub" id="justificationModalDescription">Emite una constancia para el paciente seleccionado.</p>
+    <div class="document-patient-summary" id="justificationPatientSummary"></div>
+    <div id="justificationError" class="banner banner-error hidden" role="alert"></div>
+    <div id="justificationStatus" class="banner banner-info hidden" role="status" aria-live="polite"></div>
+    <div class="field"><label for="justificationDate">Fecha de asistencia</label><input id="justificationDate" type="date" required></div>
+    <div class="grid document-time-grid">
+      <div class="field"><label for="justificationTimeIn">Hora de entrada (opcional)</label><input id="justificationTimeIn" type="time"></div>
+      <div class="field"><label for="justificationTimeOut">Hora de salida (opcional)</label><input id="justificationTimeOut" type="time"></div>
+    </div>
+    <div class="field"><label for="justificationDestination">Destinatario (opcional)</label>
+      <input id="justificationDestination" type="text" maxlength="120" placeholder="Ej. A quien corresponda">
+    </div>
+    <div class="field"><label for="justificationText">Texto adicional (opcional)</label>
+      <textarea id="justificationText" rows="4" maxlength="600" placeholder="Información complementaria para la constancia"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" type="button" onclick="closeDocumentModal('justificationModal')">Cancelar</button>
+      <button class="btn btn-primary document-submit" id="justificationSubmitBtn" type="submit">Guardar PDF</button>
+    </div>
+  </form>
 </div>
 
 <!-- ===================== MODAL: AGREGAR USUARIO ===================== -->
@@ -423,6 +723,7 @@
           <option value="__custom__">Escribir mi propia pregunta…</option>
         </select>
       </div>
+
       <div class="field hidden" id="newUserCustomQuestionField"><label>Pregunta</label><input id="newUserCustomQuestion" type="text"></div>
       <div class="field"><label>Respuesta secreta</label><input id="newUserSecretAnswer" type="text"></div>
     </div>
@@ -434,6 +735,67 @@
   </div>
 </div>
 
+<div class="modal-overlay hidden" id="trashModal" role="dialog" aria-modal="true" aria-labelledby="trashModalTitle">
+  <div class="modal-card trash-modal-card">
+    <h3 id="trashModalTitle">Papelera de pacientes</h3>
+    <p class="modal-sub">Los expedientes se conservan durante 30 días desde su eliminación.</p>
+    <div id="trashPatientsList" class="trash-patient-list"></div>
+    <div class="modal-actions"><button class="btn btn-ghost" onclick="closeTrashModal()">Cerrar</button></div>
+  </div>
+</div>
+
+<div class="modal-overlay hidden" id="doseCalculatorModal" role="dialog" aria-modal="true" aria-labelledby="doseCalculatorTitle">
+  <div class="modal-card dose-calculator-card">
+    <h3 id="doseCalculatorTitle">Calculadora orientativa de dosis anestésica</h3>
+    <p class="dose-disclaimer"><strong>Solo orientativa; no es una prescripción ni sustituye la valoración clínica.</strong>
+      Verifica la ficha técnica, concentración, presentación, comorbilidades e interacciones del producto específico antes de tomar decisiones.</p>
+    <div class="grid">
+      <div class="field-block"><label for="doseWeightKg">Peso (kg)</label><input id="doseWeightKg" type="number" min="0.1" max="300" step="0.1" inputmode="decimal"></div>
+      <div class="field-block"><label for="doseAgeYears">Edad (años)</label><input id="doseAgeYears" type="number" min="0" max="120" step="1"></div>
+      <div class="field-block field-full"><label for="doseAnesthetic">Anestésico / presentación</label><select id="doseAnesthetic"></select></div>
+    </div>
+    <div id="doseCalculatorResult" class="dose-result hidden" aria-live="polite"></div>
+    <p class="dose-disclaimer">Cálculo basado en límites máximos orientativos por peso y tope absoluto configurados para estas presentaciones. Redondeo siempre hacia abajo a incrementos de 0.5 cartucho.</p>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeDoseCalculator()">Cerrar</button>
+      <button class="btn btn-ghost" onclick="useCalculatorWeight()">Usar peso en expediente</button>
+      <button class="btn btn-primary" style="width:auto;" onclick="calculateDose()">Calcular</button>
+    </div>
+  </div>
+</div>
+
+<div class="photo-lightbox hidden" id="photoLightbox" role="dialog" aria-modal="true" aria-labelledby="photoLightboxTitle">
+  <div class="photo-lightbox-panel">
+    <div class="photo-lightbox-header">
+      <h2 id="photoLightboxTitle">Imagen clínica</h2>
+      <button type="button" class="btn btn-ghost" id="photoLightboxClose" onclick="closePhotoLightbox()" aria-label="Cerrar imagen ampliada">Cerrar ✕</button>
+    </div>
+    <div class="photo-lightbox-stage"><img id="photoLightboxImage" alt=""></div>
+    <div class="photo-lightbox-controls" aria-label="Controles de visualización">
+      <label for="photoLightboxZoom">Zoom <input id="photoLightboxZoom" type="range" min="1" max="4" step="0.1" value="1"></label>
+      <label for="photoLightboxBrightness">Brillo <input id="photoLightboxBrightness" type="range" min="50" max="180" step="1" value="100"></label>
+      <label for="photoLightboxContrast">Contraste <input id="photoLightboxContrast" type="range" min="50" max="200" step="1" value="100"></label>
+    </div>
+  </div>
+</div>
+
+<div class="screen-lock-overlay hidden" id="screenLockOverlay" role="dialog" aria-modal="true" aria-labelledby="screenLockTitle">
+  <form class="screen-lock-card" onsubmit="unlockScreen(event)">
+    <div class="lock-overlay-icon" aria-hidden="true">⌑</div>
+    <h2 id="screenLockTitle">Sesión bloqueada</h2>
+    <p id="screenLockUserLabel" class="modal-sub"></p>
+    <label class="lock-password-label" for="screenLockPassword">Contraseña de tu usuario</label>
+    <input id="screenLockPassword" type="password" autocomplete="current-password" required>
+    <div id="screenLockError" class="banner banner-error hidden" role="alert"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" type="button" onclick="switchUserFromLock()">Cambiar de usuario</button>
+      <button class="btn btn-primary" type="submit" style="width:auto;">Desbloquear</button>
+    </div>
+  </form>
+</div>
+
+<script src="../src/clinicalConfig.js"></script>
+<script src="../src/odontogram.js"></script>
 <script src="renderer.js"></script>
 </body>
 </html>
